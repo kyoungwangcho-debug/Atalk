@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A톡 - 멀티 AI 메신저 v1.4</title>
+    <style>
+        :root {
+            /* 카카오톡 시그니처 컬러 테마 (라이트 모드) */
+            --rail-bg: #ececed;
+            --rail-border: #dfdfdf;
+            --rail-icon-color: #666666;
+            --rail-icon-active: #191919;
+            --bg-sidebar: #ffffff;
+            --bg-main: #bacee0; /* 카톡 파스텔 블루 */
+            --bg-header: rgba(186, 206, 224, 0.94);
+            --bg-input-area: #ffffff;
+            --bg-input-box: #f5f5f5;
+            --bg-modal: #ffffff;
+            --text-main: #191919;
+            --text-muted: #767676;
+            --text-header-sub: #475569;
+            --border-color: #e5e7eb;
+            --chat-border: rgba(0, 0, 0, 0.08);
+            --kakao-yellow: #fee500;
+            --kakao-yellow-hover: #f5dc00;
+            --kakao-brown: #3b1e1e;
+            --bubble-user: #fee500;
+            --bubble-user-text: #191919;
+            --bubble-ai: #ffffff;
+            --bubble-ai-text: #191919;
+            --ai-avatar-bg: #5865f2;
+            --danger-color: #e11d48;
+            --highlight-bg: #fff3cd;
+            --shadow-color: rgba(0, 0, 0, 0.12);
+            --item-hover: #f4f4f5;
+            --item-active: #ececed;
+            --badge-bg: #f1f3f5;
+            --badge-text: #495057;
+            --time-color: #4b5563;
+            --resizer-hover: #f59e0b;
+        }
+
+        [data-theme="dark"] {
+            /* 카카오톡 다크 모드 테마 */
+            --rail-bg: #141518;
+            --rail-border: #25262c;
+            --rail-icon-color: #7c7f8a;
+            --rail-icon-active: #ffffff;
+            --bg-sidebar: #1e1f24;
+            --bg-main: #1b1c20;
+            --bg-header: rgba(27, 28, 32, 0.94);
+            --bg-input-area: #1e1f24;
+            --bg-input-box: #2c2d33;
+            --bg-modal: #26272e;
+            --text-main: #eceef2;
+            --text-muted: #9ca3af;
+            --text-header-sub: #9ca3af;
+            --border-color: #2f313a;
+            --chat-border: #2c2d34;
+            --kakao-yellow: #fee500;
+            --kakao-yellow-hover: #e6cf00;
+            --kakao-brown: #191919;
+            --bubble-user: #fee500;
+            --bubble-user-text: #191919;
+            --bubble-ai: #2c2d33;
+            --bubble-ai-text: #f3f4f6;
+            --ai-avatar-bg: #4f46e5;
+            --danger-color: #fb7185;
+            --highlight-bg: rgba(254, 229, 0, 0.25);
+            --shadow-color: rgba(0, 0, 0, 0.5);
+            --item-hover: #282930;
+            --item-active: #32343d;
+            --badge-bg: #2f313a;
+            --badge-text: #d1d5db;
+            --time-color: #8e929f;
+            --resizer-hover: #fee500;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            overflow: hidden;
+            transition: background-color 0.25s, color 0.25s;
+        }
+
+        body.resizing-sidebar {
+            cursor: col-resize !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+        }
+
+        body.resizing-sidebar * {
+            cursor: col-resize !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+        }
+
+        /* =========================================================
+           1. 좌측 내비게이션 레일 (60px)
+        ========================================================= */
+        .nav-rail {
+            width: 60px;
+            min-width: 60px;
+            background-color: var(--rail-bg);
+            border-right: 1px solid var(--rail-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0;
+            z-index: 20;
+            user-select: none;
+        }
+
+        .rail-top, .rail-bottom {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .rail-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            font-weight: 900;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+            letter-spacing: -0.5px;
+        }
+
+        .rail-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            border: none;
+            background: transparent;
+            color: var(--rail-icon-color);
+            font-size: 19px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.15s ease;
+        }
+
+        .rail-btn:hover {
+            background-color: rgba(128, 128, 128, 0.12);
+            color: var(--rail-icon-active);
+        }
+
+        .rail-btn.active {
+            color: var(--rail-icon-active);
+            background-color: rgba(128, 128, 128, 0.15);
+        }
+
+        .rail-lang-badge {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+
+        /* =========================================================
+           2. 좌측 대화방 목록 패널 (기본 280px, 리사이저로 200~520px 가변)
+        ========================================================= */
+        .sidebar {
+            width: 280px;
+            min-width: 200px;
+            max-width: 520px;
+            flex-shrink: 0;
+            background-color: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            z-index: 15;
+        }
+
+        /* 스플릿 리사이저 (Draggable Sidebar Resizer) */
+        .sidebar-resizer {
+            width: 5px;
+            min-width: 5px;
+            flex-shrink: 0;
+            height: 100%;
+            background-color: var(--border-color);
+            cursor: col-resize;
+            position: relative;
+            z-index: 18;
+            transition: background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .sidebar-resizer::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 2px;
+            height: 36px;
+            border-radius: 2px;
+            background-color: rgba(128, 128, 128, 0.35);
+            transition: background-color 0.18s ease, height 0.18s ease;
+        }
+
+        .sidebar-resizer:hover,
+        .sidebar-resizer.active {
+            background-color: var(--resizer-hover);
+            box-shadow: 0 0 6px rgba(245, 158, 11, 0.35);
+        }
+
+        .sidebar-resizer:hover::after,
+        .sidebar-resizer.active::after {
+            background-color: #ffffff;
+            height: 52px;
+        }
+
+        .sidebar-header {
+            padding: 16px 16px 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .sidebar-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-title {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.4px;
+        }
+
+        .icon-circle-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-sidebar);
+            color: var(--text-main);
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .icon-circle-btn:hover {
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            border-color: var(--kakao-yellow);
+        }
+
+        .search-box-wrap {
+            position: relative;
+            width: 100%;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 9px 30px 9px 32px;
+            border-radius: 18px;
+            border: 1px solid transparent;
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            outline: none;
+            font-size: 13px;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--border-color);
+            background-color: var(--bg-sidebar);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        .search-clear-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            padding: 2px 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: none;
+        }
+
+        .room-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 8px;
+        }
+
+        /* 카카오톡 채팅 리스트 스타일 */
+        .room-item {
+            padding: 11px 10px;
+            border-radius: 12px;
+            margin-bottom: 2px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: background-color 0.15s;
+        }
+
+        .room-item:hover {
+            background-color: var(--item-hover);
+        }
+
+        .room-item.active {
+            background-color: var(--item-active);
+        }
+
+        /* 카톡 특유의 둥근 사각형(Squircle) 프로필 아바타 */
+        .room-avatar {
+            width: 46px;
+            height: 46px;
+            min-width: 46px;
+            border-radius: 17px;
+            background: linear-gradient(135deg, #fff59d 0%, #fee500 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        [data-theme="dark"] .room-avatar {
+            background: linear-gradient(135deg, #383a45 0%, #2c2d35 100%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .room-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .room-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .room-name {
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .room-count-badge {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .room-bottom-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .room-preview {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+
+        /* 방 목록 hover 시 나타나는 휴지통 버튼 */
+        .room-delete-btn {
+            display: none;
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            font-size: 13px;
+            line-height: 1;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--danger-color);
+        }
+
+        .room-item:hover .room-delete-btn {
+            display: flex;
+        }
+
+        .room-item:hover .room-count-badge {
+            display: none;
+        }
+
+        .room-delete-btn:hover {
+            background-color: rgba(225, 29, 72, 0.14);
+        }
+
+        /* 터치 기기(hover 없음)에서는 휴지통을 항상 표시 */
+        @media (hover: none) {
+            .room-delete-btn {
+                display: flex;
+            }
+        }
+
+        .room-model-pill {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background-color: var(--badge-bg);
+            color: var(--badge-text);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* 통합 검색 결과 패널 */
+        .search-results-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            background-color: var(--bg-sidebar);
+            display: none;
+        }
+
+        .search-result-item {
+            padding: 11px 12px;
+            border-radius: 10px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            background-color: var(--bg-input-box);
+            border: 1px solid var(--border-color);
+            transition: all 0.15s;
+        }
+
+        .search-result-item:hover {
+            border-color: var(--kakao-yellow);
+            background-color: var(--item-hover);
+        }
+
+        .search-result-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 3px;
+        }
+
+        .search-result-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .search-result-text {
+            font-size: 12px;
+            color: var(--text-main);
+            line-height: 1.4;
+            word-break: break-all;
+        }
+
+        .search-result-text mark {
+            background-color: var(--kakao-yellow);
+            color: #191919;
+            padding: 0 3px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+
+        .sidebar-footer {
+            padding: 10px 12px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 6px;
+            background-color: var(--bg-sidebar);
+        }
+
+        .footer-btn {
+            flex: 1;
+            padding: 7px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-sidebar);
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .footer-btn:hover {
+            background-color: var(--item-hover);
+            color: var(--text-main);
+        }
+
+        /* =========================================================
+           3. 메인 채팅 영역 (카카오톡 채팅창 스타일)
+        ========================================================= */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-main);
+            position: relative;
+            min-width: 0;
+        }
+
+        .chat-header {
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--chat-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--bg-header);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+            gap: 10px;
+        }
+
+        .chat-header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .btn-back-mobile {
+            display: none;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            color: var(--text-main);
+            font-size: 20px;
+            font-weight: 700;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .btn-back-mobile:hover {
+            background-color: rgba(0, 0, 0, 0.06);
+        }
+
+        .chat-header-avatar {
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            border-radius: 14px;
+            background-color: rgba(255, 255, 255, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        [data-theme="dark"] .chat-header-avatar {
+            background-color: #2c2d33;
+        }
+
+        .chat-header-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .chat-header-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .chat-header-desc {
+            font-size: 11px;
+            color: var(--text-header-sub);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        .chat-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        /* 공통 버튼 스타일 */
+        button {
+            font-family: inherit;
+        }
+
+        .hdr-btn {
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--chat-border);
+            background-color: rgba(255, 255, 255, 0.65);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        [data-theme="dark"] .hdr-btn {
+            background-color: #2c2d33;
+            border-color: #3a3b42;
+        }
+
+        .hdr-btn:hover {
+            background-color: rgba(255, 255, 255, 0.95);
+        }
+
+        [data-theme="dark"] .hdr-btn:hover {
+            background-color: #383942;
+        }
+
+        .hdr-btn-invite {
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            border-color: transparent;
+            font-weight: 700;
+        }
+
+        [data-theme="dark"] .hdr-btn-invite {
+            background-color: var(--kakao-yellow);
+            color: #191919;
+        }
+
+        .hdr-btn-invite:hover {
+            background-color: var(--kakao-yellow-hover);
+        }
+
+        .hdr-btn-danger {
+            color: var(--danger-color);
+        }
+
+        /* 메시지 스크롤 영역 */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            scroll-behavior: smooth;
+        }
+
+        /* =========================================================
+           4. 카카오톡 말풍선 & 프로필 & 꼬리(Tail) & 타임스탬프
+        ========================================================= */
+        .message-wrapper {
+            display: flex;
+            max-width: 82%;
+            position: relative;
+        }
+
+        /* 사용자(나) 말풍선 우측 정렬 */
+        .message-wrapper.user {
+            align-self: flex-end;
+            justify-content: flex-end;
+        }
+
+        /* AI 말풍선 좌측 정렬 + 아바타 */
+        .message-wrapper.ai {
+            align-self: flex-start;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .ai-profile-avatar {
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            border-radius: 14px;
+            background-color: #ffffff;
+            color: #191919;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            margin-top: 2px;
+        }
+
+        [data-theme="dark"] .ai-profile-avatar {
+            background-color: #2c2d33;
+            color: #ffffff;
+        }
+
+        .ai-msg-col {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 0;
+        }
+
+        .ai-sender-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 5px;
+            margin-left: 2px;
+            opacity: 0.88;
+        }
+
+        .bubble-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .message-wrapper.user .bubble-row {
+            flex-direction: row-reverse;
+        }
+
+        .message-bubble {
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.52;
+            white-space: pre-wrap;
+            word-break: break-word;
+            position: relative;
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* 내(User) 말풍선: 카톡 옐로우 + 우측 상단 꼬리 */
+        .message-wrapper.user .message-bubble {
+            background-color: var(--bubble-user);
+            color: var(--bubble-user-text);
+            border-top-right-radius: 2px;
+        }
+
+        .message-wrapper.user .message-bubble::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: -7px;
+            width: 0;
+            height: 0;
+            border-top: 8px solid var(--bubble-user);
+            border-right: 8px solid transparent;
+        }
+
+        /* AI 말풍선: 화이트(다크모드 #2c2d33) + 좌측 상단 꼬리 */
+        .message-wrapper.ai .message-bubble {
+            background-color: var(--bubble-ai);
+            color: var(--bubble-ai-text);
+            border-top-left-radius: 2px;
+        }
+
+        .message-wrapper.ai .message-bubble::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -7px;
+            width: 0;
+            height: 0;
+            border-top: 8px solid var(--bubble-ai);
+            border-left: 8px solid transparent;
+        }
+
+        /* 말풍선 옆 하단 메타(시간 + 복사/전달 미니 버튼) */
+        .bubble-side-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            flex-shrink: 0;
+            margin-bottom: 1px;
+        }
+
+        .message-wrapper.user .bubble-side-meta {
+            align-items: flex-end;
+        }
+
+        .message-wrapper.ai .bubble-side-meta {
+            align-items: flex-start;
+        }
+
+        .message-tools {
+            display: flex;
+            gap: 3px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+
+        .message-wrapper:hover .message-tools,
+        .message-wrapper.tools-open .message-tools {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .tool-btn {
+            border: none;
+            background-color: rgba(0, 0, 0, 0.16);
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            white-space: nowrap;
+        }
+
+        [data-theme="dark"] .tool-btn {
+            background-color: rgba(255, 255, 255, 0.14);
+            color: #e5e7eb;
+        }
+
+        .tool-btn:hover {
+            background-color: rgba(0, 0, 0, 0.35);
+        }
+
+        [data-theme="dark"] .tool-btn:hover {
+            background-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .message-time {
+            font-size: 10px;
+            color: var(--time-color);
+            white-space: nowrap;
+            letter-spacing: -0.2px;
+        }
+
+        .highlight-msg .message-bubble {
+            animation: highlightAnim 2.2s ease-out;
+        }
+
+        @keyframes highlightAnim {
+            0% { box-shadow: 0 0 0 4px #ff9800; background-color: var(--highlight-bg); }
+            100% { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); }
+        }
+
+        .loading-indicator {
+            font-style: italic;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        /* =========================================================
+           5. 하단 입력 영역 (카카오톡 입력창 스타일)
+        ========================================================= */
+        .chat-input-container {
+            padding: 10px 14px;
+            background-color: var(--bg-input-area);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .chat-input-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            background-color: var(--bg-input-box);
+            border: 1px solid var(--border-color);
+            border-radius: 22px;
+            padding: 6px 8px 6px 14px;
+        }
+
+        .chat-input-wrapper textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            resize: none;
+            outline: none;
+            height: 36px;
+            max-height: 120px;
+            padding: 7px 0;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .send-btn {
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            border: none;
+            height: 36px;
+            min-width: 54px;
+            padding: 0 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s, transform 0.1s;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background-color: var(--kakao-yellow-hover);
+        }
+
+        .send-btn:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-main);
+            text-align: center;
+            padding: 20px;
+            gap: 8px;
+        }
+
+        .empty-state-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 24px;
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            font-size: 30px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .empty-state p {
+            font-size: 13px;
+            color: var(--text-header-sub);
+        }
+
+        /* =========================================================
+           6. 모달 스타일
+        ========================================================= */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            padding: 16px;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background-color: var(--bg-modal);
+            color: var(--text-main);
+            padding: 22px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 460px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 32px var(--shadow-color);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .modal-title {
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .modal-close-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .key-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .key-label-row label {
+            margin-bottom: 0;
+        }
+
+        .key-link {
+            flex-shrink: 0;
+            padding: 3px 9px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+
+        .key-link:hover {
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            border-color: var(--kakao-yellow);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            outline: none;
+            font-size: 13px;
+        }
+
+        .form-control:focus {
+            border-color: var(--kakao-yellow);
+        }
+
+        .emoji-selector {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .emoji-option {
+            font-size: 22px;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            background-color: var(--bg-input-box);
+            transition: all 0.15s;
+        }
+
+        .emoji-option.selected {
+            border-color: #f59e0b;
+            background-color: rgba(254, 229, 0, 0.25);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .btn-modal {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: none;
+            background-color: var(--kakao-yellow);
+            color: var(--kakao-brown);
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--kakao-yellow-hover);
+        }
+
+        .btn-danger {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--danger-color);
+            background-color: transparent;
+            color: var(--danger-color);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: auto;
+        }
+
+        .btn-danger:hover {
+            background-color: var(--danger-color);
+            color: #ffffff;
+        }
+
+        .forward-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .forward-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background-color: var(--bg-input-box);
+            gap: 8px;
+        }
+
+        .forward-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            color: var(--text-main) !important;
+            cursor: pointer;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background-color: var(--bg-input-box);
+            margin-bottom: 8px;
+        }
+
+        /* =========================================================
+           7. 모바일 반응형 (768px 이하 1화면 전환)
+        ========================================================= */
+        @media (max-width: 768px) {
+            body {
+                position: relative;
+            }
+
+            /* 모바일에서는 리사이저 숨김 */
+            .sidebar-resizer {
+                display: none !important;
+            }
+
+            /* 모바일 목록 화면: 레일(52px) + 방목록(나머지 전체) */
+            .nav-rail {
+                width: 52px;
+                min-width: 52px;
+                padding: 12px 0;
+            }
+
+            .rail-logo {
+                width: 34px;
+                height: 34px;
+                font-size: 13px;
+            }
+
+            .rail-btn {
+                width: 38px;
+                height: 38px;
+                font-size: 17px;
+            }
+
+            .sidebar {
+                flex: 1;
+                width: auto !important;
+                min-width: 0;
+                max-width: none;
+                border-right: none;
+            }
+
+            /* 기본(목록 상태)에서는 채팅창 숨김 */
+            .chat-area {
+                display: none;
+            }
+
+            /* 채팅방 진입 상태(body.mobile-chat-open)에서는 레일/목록 숨기고 채팅창 전체화면 */
+            body.mobile-chat-open .nav-rail,
+            body.mobile-chat-open .sidebar {
+                display: none;
+            }
+
+            body.mobile-chat-open .chat-area {
+                display: flex;
+                width: 100%;
+                height: 100%;
+            }
+
+            .btn-back-mobile {
+                display: flex;
+            }
+
+            .chat-header {
+                padding: 10px 12px;
+            }
+
+            .chat-header-desc {
+                display: none;
+            }
+
+            .hdr-btn {
+                padding: 5px 8px;
+                font-size: 11px;
+            }
+
+            .message-wrapper {
+                max-width: 88%;
+            }
+
+            .chat-messages {
+                padding: 14px 12px;
+            }
+
+            /* 모바일 터치 환경에서는 도구 버튼 상시 또는 탭 시 쉽게 노출 */
+            .message-tools {
+                opacity: 0.85;
+                pointer-events: auto;
+            }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+    <!-- 1. 좌측 아이콘 내비게이션 레일 -->
+    <nav class="nav-rail" aria-label="Primary Navigation">
+        <div class="rail-top">
+            <div class="rail-logo" title="A톡 (Atalk)">A톡</div>
+            <button type="button" class="rail-btn active" id="railBtnRooms" title="채팅방 목록">💬</button>
+            <button type="button" class="rail-btn" id="railBtnSearch" title="통합 검색">🔍</button>
+            <button type="button" class="rail-btn" id="btnSettings" title="API 키 설정">⚙️</button>
+        </div>
+        <div class="rail-bottom">
+            <button type="button" class="rail-btn" id="btnToggleTheme" title="라이트/다크 테마 전환">🌓</button>
+            <button type="button" class="rail-btn" id="btnToggleLang" title="한/영 언어 전환">
+                <span>🌐</span>
+                <span class="rail-lang-badge" id="railLangLabel">EN</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 2. 대화방 목록 패널 -->
+    <aside class="sidebar" id="sidebarPanel">
+        <div class="sidebar-header">
+            <div class="sidebar-title-row">
+                <span class="sidebar-title" data-i18n="sidebarTitle">채팅</span>
+                <button type="button" class="icon-circle-btn" id="btnCreateRoom" title="새 대화방 만들기">+</button>
+            </div>
+            <div class="search-box-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="채팅방, 메시지 통합 검색" autocomplete="off">
+                <button type="button" id="btnClearSearch" class="search-clear-btn">✕</button>
+            </div>
+        </div>
+
+        <div class="room-list" id="roomList"></div>
+        <div id="searchResults" class="search-results-panel"></div>
+
+        <div class="sidebar-footer">
+            <button type="button" class="footer-btn" id="btnExport" data-i18n="exportJson">데이터 백업</button>
+            <button type="button" class="footer-btn" id="btnImport" data-i18n="importJson">데이터 복원</button>
+            <input type="file" id="fileImport" style="display:none" accept=".json">
+        </div>
+    </aside>
+
+    <!-- 스플릿 리사이저 (드래그 너비 조절 & 더블클릭 280px 초기화) -->
+    <div class="sidebar-resizer" id="sidebarResizer" title="드래그하여 너비 조절 / 더블클릭 시 기본 너비(280px) 복원"></div>
+
+    <!-- 3. 메인 채팅 영역 -->
+    <main class="chat-area" id="chatArea">
+        <div class="empty-state">
+            <div class="empty-state-icon">A톡</div>
+            <h2 data-i18n="emptyStateTitle">대화방을 선택하거나 생성해주세요.</h2>
+            <p data-i18n="emptyStateDesc">좌측 목록에서 방을 고르면 대화가 격리되어 시작됩니다.</p>
+        </div>
+    </main>
+
+    <!-- Room Modal -->
+    <div class="modal-overlay" id="roomModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="roomModalTitle" data-i18n="roomModalTitle">대화방 설정</h3>
+                <button type="button" class="modal-close-btn" id="closeRoomModal">✕</button>
+            </div>
+            <div class="form-group">
+                <label data-i18n="roomEmoji">아이콘</label>
+                <div class="emoji-selector" id="emojiSelector">
+                    <span class="emoji-option selected">💡</span>
+                    <span class="emoji-option">🔍</span>
+                    <span class="emoji-option">📝</span>
+                    <span class="emoji-option">🚀</span>
+                    <span class="emoji-option">💻</span>
+                    <span class="emoji-option">🎨</span>
+                    <span class="emoji-option">📊</span>
+                    <span class="emoji-option">🧠</span>
+                    <span class="emoji-option">🔥</span>
+                    <span class="emoji-option">⚙️</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label data-i18n="roomName">방 이름</label>
+                <input type="text" id="inputRoomName" class="form-control" placeholder="예: 코딩 질문방">
+            </div>
+            <div class="form-group">
+                <label data-i18n="aiModel">기본 담당 AI 모델</label>
+                <select id="inputRoomModel" class="form-control">
+                    <option value="Gemini">Google Gemini 3.5 Flash Lite</option>
+                    <option value="ChatGPT">OpenAI GPT-4o-mini</option>
+                    <option value="Claude">Anthropic Claude Haiku 4.5</option>
+                    <option value="Grok">xAI Grok</option>
+                    <option value="Llama">Meta AI (Llama)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label data-i18n="systemPrompt">시스템 프롬프트 (이 방의 고정 주제/역할)</label>
+                <textarea id="inputSystemPrompt" class="form-control" rows="4" placeholder="예: 너는 파이썬 시니어 개발자야. 코드만 짧게 줘."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-danger" id="btnDeleteRoom" style="display:none;" data-i18n="deleteRoom">방 삭제</button>
+                <button type="button" class="btn-modal" id="btnCancelRoom" data-i18n="cancel">취소</button>
+                <button type="button" class="btn-primary" id="btnSaveRoom" data-i18n="save">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Invite Modal -->
+    <div class="modal-overlay" id="inviteModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" data-i18n="inviteModalTitle">AI 초대 (다중 모델)</h3>
+                <button type="button" class="modal-close-btn" id="closeInviteModal">✕</button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;" data-i18n="inviteSelectDesc">
+                이 방에 참여할 AI 모델을 선택하세요 (다중 선택 및 순차 응답).
+            </p>
+            <div class="form-group">
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Gemini"> Google Gemini 3.5 Flash Lite</label>
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="ChatGPT"> OpenAI GPT-4o-mini</label>
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Claude"> Anthropic Claude Haiku 4.5</label>
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Grok"> xAI Grok</label>
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Llama"> Meta AI (Llama)</label>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-modal" id="btnCancelInvite" data-i18n="cancel">취소</button>
+                <button type="button" class="btn-primary" id="btnSaveInvite" data-i18n="save">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" data-i18n="apiSettingsTitle">API KEY 입력</h3>
+                <button type="button" class="modal-close-btn" id="closeSettingsModal">✕</button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;" data-i18n="apiSettingsDesc">
+                키가 없으면 <b>[무키 테스트 모드]</b>로 동작하여 기능 검증이 가능합니다. 키는 브라우저 로컬스토리지에만 저장됩니다.
+            </p>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>Google Gemini API Key</label>
+                    <a class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyGemini" class="form-control" placeholder="AIzaSy...">
+            </div>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>OpenAI API Key (ChatGPT)</label>
+                    <a class="key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyOpenAI" class="form-control" placeholder="sk-...">
+            </div>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>Anthropic API Key (Claude)</label>
+                    <a class="key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyClaude" class="form-control" placeholder="sk-ant-...">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-modal" id="btnCancelSettings" data-i18n="cancel">취소</button>
+                <button type="button" class="btn-primary" id="btnSaveSettings" data-i18n="save">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forward Modal -->
+    <div class="modal-overlay" id="forwardModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" data-i18n="forwardTitle">아이디어 다른 방으로 전달</h3>
+                <button type="button" class="modal-close-btn" id="closeForwardModal">✕</button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;" data-i18n="forwardDesc">해당 방에 어떻게 전달할지 선택하세요.</p>
+            <div class="forward-list" id="forwardList"></div>
+        </div>
+    </div>
+
+    <script src="atalk.js"></script>
+</body>
+</html>
