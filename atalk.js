@@ -1,3 +1,4 @@
+// Copyright (c) 2026 James Cho (Jo Jung-won). All Rights Reserved. Non-commercial personal use only. Commercial use or redistribution strictly prohibited.
 const i18n = {
     kr: {
         sidebarTitle: "채팅",
