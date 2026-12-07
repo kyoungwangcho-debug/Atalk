@@ -1,4 +1,3 @@
-<!-- Copyright (c) 2026 James Cho (Jo Jung-won). All Rights Reserved. Non-commercial personal use only. Commercial use or redistribution strictly prohibited. -->
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -1301,6 +1300,204 @@
                 pointer-events: auto;
             }
         }
+
+        /* =========================================================
+           8. 참여 AI 미니 격자 / 역할 배정 / [To:] 라벨
+        ========================================================= */
+        .ai-grid-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .ai-grid-label {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-header-sub);
+            white-space: nowrap;
+        }
+
+        .ai-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, auto));
+            grid-auto-rows: auto;
+            gap: 3px;
+        }
+
+        .ai-grid-btn {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            padding: 3px 7px;
+            border-radius: 7px;
+            border: 1px solid var(--chat-border);
+            background-color: rgba(255, 255, 255, 0.65);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+
+        [data-theme="dark"] .ai-grid-btn {
+            background-color: #2c2d33;
+            border-color: #3a3b42;
+        }
+
+        .modal-content .ai-grid-btn {
+            background-color: var(--bg-input-box);
+            border-color: var(--border-color);
+        }
+
+        .ai-grid-btn:hover {
+            filter: brightness(0.96);
+        }
+
+        .ai-grid-key {
+            font-size: 9px;
+            font-weight: 800;
+            opacity: 0.55;
+        }
+
+        /* 선택(활성) 상태: 카톡 옐로우 하이라이트 (위 규칙들보다 뒤에 정의해 우선 적용) */
+        .ai-grid-btn.active,
+        [data-theme="dark"] .ai-grid-btn.active,
+        .modal-content .ai-grid-btn.active {
+            background-color: var(--kakao-yellow);
+            color: #191919;
+            border-color: #f59e0b;
+            font-weight: 800;
+            box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.5);
+        }
+
+        .room-role-btn {
+            flex-shrink: 0;
+            border: 1px solid var(--border-color);
+            background-color: var(--badge-bg);
+            color: var(--badge-text);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+
+        .room-role-btn:hover {
+            background-color: var(--kakao-yellow);
+            color: #191919;
+            border-color: transparent;
+        }
+
+        .room-role-btn.has-role {
+            background-color: var(--kakao-yellow);
+            color: #191919;
+            border-color: transparent;
+        }
+
+        .role-modal-content {
+            max-width: 540px;
+        }
+
+        .role-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background-color: var(--bg-input-box);
+        }
+
+        .role-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-modal);
+        }
+
+        .role-item-name {
+            min-width: 84px;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .role-item-text {
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .role-item-text.empty {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .role-item-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .role-mini-btn {
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .role-mini-btn-danger {
+            color: var(--danger-color);
+            border-color: var(--danger-color);
+            background-color: transparent;
+        }
+
+        .msg-to-label {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 11px;
+            font-weight: 700;
+            opacity: 0.7;
+        }
+
+        @media (max-width: 768px) {
+            .chat-header {
+                flex-wrap: wrap;
+            }
+
+            .chat-header-left {
+                flex: 1 1 100%;
+            }
+
+            .ai-grid-wrap {
+                order: 2;
+                flex: 1 1 auto;
+            }
+
+            .chat-header-actions {
+                order: 3;
+            }
+
+            .role-item {
+                flex-wrap: wrap;
+            }
+        }
     </style>
 </head>
 <body data-theme="light">
@@ -1414,7 +1611,7 @@
                 <button type="button" class="modal-close-btn" id="closeInviteModal">✕</button>
             </div>
             <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;" data-i18n="inviteSelectDesc">
-                이 방에 참여할 AI 모델을 선택하세요 (다중 선택 및 순차 응답).
+                이 방에 참여할 AI 모델을 선택하세요 (다중 선택 및 동시 응답).
             </p>
             <div class="form-group">
                 <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Gemini"> Google Gemini 3.5 Flash Lite</label>
@@ -1461,6 +1658,20 @@
                 </div>
                 <input type="password" id="keyClaude" class="form-control" placeholder="sk-ant-...">
             </div>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>xAI Grok API Key</label>
+                    <a class="key-link" href="https://console.x.ai" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyGrok" class="form-control" placeholder="xai-...">
+            </div>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>Groq (Meta Llama) API Key</label>
+                    <a class="key-link" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyGroq" class="form-control" placeholder="gsk_...">
+            </div>
             <div class="modal-actions">
                 <button type="button" class="btn-modal" id="btnCancelSettings" data-i18n="cancel">취소</button>
                 <button type="button" class="btn-primary" id="btnSaveSettings" data-i18n="save">저장</button>
@@ -1477,6 +1688,31 @@
             </div>
             <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;" data-i18n="forwardDesc">해당 방에 어떻게 전달할지 선택하세요.</p>
             <div class="forward-list" id="forwardList"></div>
+        </div>
+    </div>
+
+    <!-- Role Assignment Modal (방별 AI 역할 배정) -->
+    <div class="modal-overlay" id="roleModal">
+        <div class="modal-content role-modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title"><span data-i18n="roleModalTitle">역할 배정</span> · <span id="roleModalRoomName"></span></h3>
+                <button type="button" class="modal-close-btn" id="closeRoleModal">✕</button>
+            </div>
+            <div class="form-group">
+                <label data-i18n="roleTargetLabel">대상 AI (클릭하면 입력창에 @이름이 자동 입력됩니다)</label>
+                <div class="ai-grid" id="roleAiGrid"></div>
+            </div>
+            <div class="form-group">
+                <label data-i18n="roleListTitle">배정된 역할</label>
+                <div class="role-list" id="roleList"></div>
+            </div>
+            <div class="form-group">
+                <textarea id="roleInput" class="form-control" rows="3" data-i18n-placeholder="roleInputPlaceholder" placeholder="예: @Claude 너는 이제부터 일본 요리사야. 일본 요리 관점으로만 대답해"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-modal" id="btnCloseRole" data-i18n="close">닫기</button>
+                <button type="button" class="btn-primary" id="btnSaveRole" data-i18n="roleSave">역할 저장</button>
+            </div>
         </div>
     </div>
 

@@ -1,4 +1,3 @@
-// Copyright (c) 2026 James Cho (Jo Jung-won). All Rights Reserved. Non-commercial personal use only. Commercial use or redistribution strictly prohibited.
 const i18n = {
     kr: {
         sidebarTitle: "채팅",
@@ -48,11 +47,25 @@ const i18n = {
         inviteAI: "+ AI 초대",
         inviteModalTitle: "AI 초대 (다중 모델)",
         participatingAIs: "참여 AI:",
-        inviteSelectDesc: "이 방에 참여할 AI 모델을 선택하세요 (다중 선택 및 순차 응답).",
+        inviteSelectDesc: "이 방에 참여할 AI 모델을 선택하세요 (다중 선택 및 동시 응답).",
         inviteMinOne: "최소 1개 이상의 모델을 선택해야 합니다.",
         am: "오전",
         pm: "오후",
-        noMessagesYet: "대화를 시작해보세요."
+        noMessagesYet: "대화를 시작해보세요.",
+        participants: "참여",
+        close: "닫기",
+        roleBtn: "역할",
+        roleModalTitle: "역할 배정",
+        roleTargetLabel: "대상 AI (클릭하면 입력창에 @이름이 자동 입력됩니다)",
+        roleListTitle: "배정된 역할",
+        roleNone: "배정된 역할 없음",
+        roleInputPlaceholder: "예: @Claude 너는 이제부터 일본 요리사야. 일본 요리 관점으로만 대답해",
+        roleSave: "역할 저장",
+        roleEdit: "수정",
+        roleDelete: "삭제",
+        roleNeedTag: "역할을 줄 AI를 @이름 으로 지정하거나 위 격자에서 선택해 주세요.",
+        roleNeedText: "역할 내용을 입력해 주세요.",
+        roleConfirmDelete: "이 AI의 배정된 역할을 삭제할까요?"
     },
     en: {
         sidebarTitle: "Chats",
@@ -102,11 +115,25 @@ const i18n = {
         inviteAI: "+ Invite AI",
         inviteModalTitle: "Invite AI (Multi-Model)",
         participatingAIs: "AIs:",
-        inviteSelectDesc: "Select AI models to participate (multiple selections will respond sequentially).",
+        inviteSelectDesc: "Select AI models to participate (multiple selections will respond simultaneously).",
         inviteMinOne: "You must select at least one model.",
         am: "AM",
         pm: "PM",
-        noMessagesYet: "Start a conversation."
+        noMessagesYet: "Start a conversation.",
+        participants: "AIs",
+        close: "Close",
+        roleBtn: "Role",
+        roleModalTitle: "Assign Roles",
+        roleTargetLabel: "Target AI (click to insert @name into the input)",
+        roleListTitle: "Assigned Roles",
+        roleNone: "No role assigned",
+        roleInputPlaceholder: "e.g. @Claude You are a Japanese chef from now on. Answer only from a Japanese cooking perspective.",
+        roleSave: "Save Role",
+        roleEdit: "Edit",
+        roleDelete: "Delete",
+        roleNeedTag: "Tag the AI with @name or pick it in the grid above.",
+        roleNeedText: "Please enter the role description.",
+        roleConfirmDelete: "Delete this AI's assigned role?"
     }
 };
 
@@ -114,7 +141,7 @@ let state = {
     theme: 'light',
     lang: 'kr',
     sidebarWidth: 280,
-    keys: { gemini: '', openai: '', claude: '' },
+    keys: { gemini: '', openai: '', claude: '', grok: '', groq: '' },
     rooms: [],
     activeRoomId: null
 };
@@ -123,10 +150,20 @@ let isSending = false;
 const STORAGE_KEY = 'Atalk_Data_v1';
 // UI에서 선택 가능한 AI 목록 (Grok/Llama는 현재 데모 응답으로만 동작)
 const SUPPORTED_AIS = ['Gemini', 'ChatGPT', 'Claude', 'Grok', 'Llama'];
+// @태그 인식용 이름/별칭 (공백이 포함된 이름도 가장 긴 이름부터 매칭하여 정확히 인식)
+const AI_NAMES = {
+    Gemini: ['Gemini', 'Google Gemini', '제미나이', '제미니'],
+    ChatGPT: ['ChatGPT', 'GPT', 'OpenAI', '챗GPT', '챗지피티', '지피티'],
+    Claude: ['Claude', 'Anthropic', '클로드'],
+    Grok: ['Grok', 'xAI Grok', 'xAI', '그록'],
+    Llama: ['Llama', 'Meta AI', 'Meta', '라마']
+};
 const MODELS = {
     Gemini: 'gemini-3.5-flash-lite',
     ChatGPT: 'gpt-4o-mini',
-    Claude: 'claude-haiku-4-5'
+    Claude: 'claude-haiku-4-5',
+    Grok: 'grok-3-latest',                  // xAI (OpenAI 호환 API)
+    Llama: 'openai/gpt-oss-120b'            // Groq 경유 모델 (OpenAI 호환 API)
 };
 const SIDEBAR_DEFAULT_WIDTH = 280;
 const SIDEBAR_MIN_WIDTH = 200;
@@ -193,6 +230,11 @@ function normalizeRooms() {
         if (!Array.isArray(room.models) || room.models.length === 0) {
             room.models = [room.model];
         }
+        // 방별 AI 역할 배정 맵 { "Claude": "...", "Gemini": "..." }
+        if (!room.rolePrompts || typeof room.rolePrompts !== 'object' || Array.isArray(room.rolePrompts)) room.rolePrompts = {};
+        Object.keys(room.rolePrompts).forEach(k => {
+            if (typeof room.rolePrompts[k] !== 'string' || !room.rolePrompts[k].trim()) delete room.rolePrompts[k];
+        });
         if (!Array.isArray(room.messages)) room.messages = [];
         room.messages = room.messages.filter(m => m && typeof m === 'object');
         room.messages.forEach(m => {
@@ -249,6 +291,118 @@ function getDisplayText(msg) {
     if (!msg || msg.role !== 'ai') return raw;
     const cleaned = raw.replace(/^\s*\[[^\]\n]{1,30}\]\s*:\s*/, '');
     return cleaned.trim() ? cleaned : raw;
+}
+
+/* =========================================================================
+   @AI 태그 파싱 / 참여 AI 미니 격자 / 시스템 프롬프트 조립
+========================================================================= */
+function escapeRegExp(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getRoomModels(room) {
+    return (room.models && room.models.length > 0) ? room.models : [room.model];
+}
+
+// 이름이 긴 것부터 매칭 (예: 'Meta AI'가 'Meta'보다 먼저 인식되어 공백 포함 이름도 정확히 파싱)
+const TAG_ENTRIES = (() => {
+    const list = [];
+    Object.entries(AI_NAMES).forEach(([model, names]) => names.forEach(name => list.push({ model, name })));
+    list.sort((a, b) => b.name.length - a.name.length);
+    return list;
+})();
+const TAG_REGEX_SRC = '@(' + TAG_ENTRIES.map(e => escapeRegExp(e.name)).join('|') + ')(?![A-Za-z0-9_])[ \\t]?';
+
+/* 입력 텍스트에서 @AI이름 태그를 추출하고, 태그를 제거한 본문을 반환 */
+function parseAiTags(text) {
+    const re = new RegExp(TAG_REGEX_SRC, 'gi');
+    const models = [];
+    const cleaned = String(text || '').replace(re, (match, name) => {
+        const lower = name.toLowerCase();
+        const entry = TAG_ENTRIES.find(e => e.name.toLowerCase() === lower);
+        if (entry && !models.includes(entry.model)) models.push(entry.model);
+        return '';
+    }).trim();
+    return { models, text: cleaned };
+}
+
+function modelTagRegex(model) {
+    const names = (AI_NAMES[model] || [model]).slice().sort((a, b) => b.length - a.length).map(escapeRegExp).join('|');
+    return new RegExp('@(' + names + ')(?![A-Za-z0-9_])[ \\t]?', 'gi');
+}
+
+/* 격자 버튼 토글: 입력창 맨 앞에 @이름 삽입 / 이미 있으면 제거 */
+function toggleTagInInput(inputEl, model) {
+    if (!inputEl) return;
+    const val = inputEl.value;
+    if (parseAiTags(val).models.includes(model)) {
+        inputEl.value = val.replace(modelTagRegex(model), '');
+    } else {
+        inputEl.value = `@${model} ` + val;
+    }
+    inputEl.dispatchEvent(new Event('input'));
+    inputEl.focus();
+}
+
+function syncAiGrid(gridEl, inputEl) {
+    if (!gridEl || !inputEl) return;
+    const tags = parseAiTags(inputEl.value).models;
+    gridEl.querySelectorAll('.ai-grid-btn').forEach(btn => {
+        btn.classList.toggle('active', tags.includes(btn.dataset.model));
+    });
+}
+
+/* 방에 초대된 AI를 2행 3열 미니 격자 버튼으로 렌더링 (최대 6개) */
+function buildAiGrid(gridEl, room, inputEl, showKeyHint) {
+    if (!gridEl) return;
+    gridEl.innerHTML = '';
+    getRoomModels(room).slice(0, 6).forEach((model, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ai-grid-btn';
+        btn.dataset.model = model;
+        btn.title = showKeyHint ? `@${model}  (Alt+${i + 1})` : `@${model}`;
+        btn.innerHTML = `<span class="ai-grid-icon">${getModelAvatarIcon(model)}</span>`
+            + `<span class="ai-grid-name">${escapeHTML(model)}</span>`
+            + (showKeyHint ? `<span class="ai-grid-key">${i + 1}</span>` : '');
+        btn.onclick = () => toggleTagInInput(inputEl, model);
+        gridEl.appendChild(btn);
+    });
+    syncAiGrid(gridEl, inputEl);
+}
+
+/* API 호출용 시스템 프롬프트: 지정 역할(최우선) + 정체성 명시 + 방 시스템 프롬프트 */
+/* 이름 정규화: 'ChatGPT' / 'chatgpt' / 'openai' / 'GPT' 등 어떤 표기든 같은 AI로 취급 */
+function canonicalModelName(name) {
+    const lower = String(name || '').trim().toLowerCase();
+    const entry = TAG_ENTRIES.find(e => e.name.toLowerCase() === lower);
+    return entry ? entry.model : String(name || '').trim();
+}
+
+/* room.rolePrompts에서 해당 AI의 역할 조회 (정확한 키 우선, 없으면 정규화된 다중 키 조회) */
+function getAssignedRole(room, modelName) {
+    const map = room && room.rolePrompts;
+    if (!map || typeof map !== 'object') return '';
+    if (typeof map[modelName] === 'string' && map[modelName].trim()) return map[modelName].trim();
+    const target = canonicalModelName(modelName);
+    for (const key of Object.keys(map)) {
+        if (canonicalModelName(key) === target && typeof map[key] === 'string' && map[key].trim()) {
+            return map[key].trim();
+        }
+    }
+    return '';
+}
+
+function buildSystemPrompt(room, modelName) {
+    const parts = [];
+    const assignedRole = getAssignedRole(room, modelName);
+    if (assignedRole) {
+        parts.push(`당신은 반드시 '${assignedRole}' 페르소나와 전문 분야 관점만으로 답변해야 합니다. 다른 국가나 다른 분야의 일반적인 답변은 절대 하지 마세요.`);
+        parts.push(`답변하기 전 반드시 아래 [당신의 지정 역할]을 먼저 확인하고, 모든 질문에 대해 오직 그 역할의 관점과 전문성으로만 대답하세요. 불필요한 칭찬이나 서두 감탄사는 생략하고 핵심만 답변하세요.\n[당신의 지정 역할]: ${assignedRole}`);
+    }
+    parts.push(`당신은 지금 멀티 AI 채팅방에 참여한 '${modelName}'입니다. 대화 내역의 [AI이름]: 표시는 해당 AI의 발언이므로 절대 다른 AI의 발언을 본인의 것으로 착각하지 마세요.`);
+    if (room.systemPrompt) parts.push(room.systemPrompt);
+    return parts.join('\n\n');
 }
 
 function getModelAvatarIcon(modelName) {
@@ -405,6 +559,20 @@ function renderSidebarRooms() {
         const topRow = div.querySelector('.room-top-row');
         if (topRow) topRow.appendChild(delBtn);
 
+        // [역할] 배지 버튼: 방별 AI 역할 배정 모달 열기
+        const roleCount = activeModels.filter(m => room.rolePrompts && room.rolePrompts[m]).length;
+        const roleBtn = document.createElement('button');
+        roleBtn.type = 'button';
+        roleBtn.className = 'room-role-btn' + (roleCount > 0 ? ' has-role' : '');
+        roleBtn.title = t('roleModalTitle');
+        roleBtn.textContent = roleCount > 0 ? `🎭 ${t('roleBtn')} ${roleCount}` : `🎭 ${t('roleBtn')}`;
+        roleBtn.onclick = (e) => {
+            e.stopPropagation();
+            openRoleModal(room.id);
+        };
+        const bottomRow = div.querySelector('.room-bottom-row');
+        if (bottomRow) bottomRow.appendChild(roleBtn);
+
         container.appendChild(div);
     });
 }
@@ -450,6 +618,10 @@ function renderChatArea() {
                         ${modelsText} · ${escapeHTML(room.systemPrompt)}
                     </div>
                 </div>
+            </div>
+            <div class="ai-grid-wrap">
+                <span class="ai-grid-label">[${t('participants')}]</span>
+                <div class="ai-grid" id="aiGrid"></div>
             </div>
             <div class="chat-header-actions">
                 <button type="button" id="btnInviteAI" class="hdr-btn hdr-btn-invite">${t('inviteAI')}</button>
@@ -505,6 +677,11 @@ function renderChatArea() {
         handleSend();
     };
 
+    // 참여 AI 미니 격자: 입력창의 @태그와 항상 동기화 (직접 타이핑/삭제해도 하이라이트 반영)
+    const aiGridEl = document.getElementById('aiGrid');
+    buildAiGrid(aiGridEl, room, chatInput, true);
+    chatInput.addEventListener('input', () => syncAiGrid(aiGridEl, chatInput));
+
     renderMessages();
 }
 
@@ -537,9 +714,12 @@ function renderMessages() {
         `;
 
         if (msg.role === 'user') {
+            const toLabel = (Array.isArray(msg.to) && msg.to.length > 0)
+                ? `<span class="msg-to-label">[To: ${escapeHTML(msg.to.join(', '))}]</span>`
+                : '';
             div.innerHTML = `
                 <div class="bubble-row">
-                    <div class="message-bubble">${escapeHTML(msg.text)}</div>
+                    <div class="message-bubble">${toLabel}${escapeHTML(msg.text)}</div>
                     ${sideMetaHTML}
                 </div>
             `;
@@ -567,7 +747,15 @@ async function handleSend(forcedText = null) {
     if (isSending) return;
 
     const inputEl = document.getElementById('chatInput');
-    const actualText = typeof forcedText === 'string' ? forcedText : (inputEl ? inputEl.value.trim() : '');
+    const rawText = typeof forcedText === 'string' ? forcedText : (inputEl ? inputEl.value.trim() : '');
+    let actualText = rawText;
+    let taggedModels = [];
+    if (typeof forcedText !== 'string') {
+        // 입력창의 @AI이름 태그를 파싱하고, 전송 본문에서는 태그를 제거
+        const parsed = parseAiTags(rawText);
+        taggedModels = parsed.models;
+        actualText = parsed.text;
+    }
     if (!actualText) return;
 
     isSending = true;
@@ -575,12 +763,19 @@ async function handleSend(forcedText = null) {
         const room = state.rooms.find(r => r.id === state.activeRoomId);
         if (!room) return;
 
+        // 호출 대상: 태그된 AI만(방에 초대된 AI 한정) / 태그가 없으면 방의 AI 전원
+        const roomModels = getRoomModels(room);
+        const tagged = roomModels.filter(m => taggedModels.includes(m));
+        const targetModels = tagged.length > 0 ? tagged : roomModels;
+
         if (typeof forcedText !== 'string' && inputEl) {
             inputEl.value = '';
             inputEl.style.height = '36px';
+            syncAiGrid(document.getElementById('aiGrid'), inputEl);
         }
 
         const userMsg = { id: generateId(), role: 'user', text: actualText, timestamp: Date.now() };
+        if (tagged.length > 0) userMsg.to = tagged.slice();
         room.messages.push(userMsg);
         saveState();
         renderMessages();
@@ -589,9 +784,18 @@ async function handleSend(forcedText = null) {
         const btnSend = document.getElementById('btnSend');
         if (btnSend) btnSend.disabled = true;
 
-        const targetModels = room.models && room.models.length > 0 ? room.models : [room.model];
+        // 동시 호출: 각 AI의 '입력 중...' 말풍선을 병렬로 띄우고, 응답이 오는 대로 반영
+        const loaders = new Set();
+        const refreshWithLoaders = () => {
+            renderMessages();
+            const container = document.getElementById('chatMessages');
+            if (container) {
+                loaders.forEach(d => container.appendChild(d));
+                container.scrollTop = container.scrollHeight;
+            }
+        };
 
-        for (const targetModel of targetModels) {
+        const askModel = async (targetModel) => {
             const container = document.getElementById('chatMessages');
             const avatarIcon = getModelAvatarIcon(targetModel);
 
@@ -610,18 +814,23 @@ async function handleSend(forcedText = null) {
                 `;
                 container.appendChild(loadDiv);
                 container.scrollTop = container.scrollHeight;
+                loaders.add(loadDiv);
             }
 
             try {
                 let aiResponseText = '';
-                const keyMap = { Gemini: 'gemini', ChatGPT: 'openai', Claude: 'claude' };
+                let isNotice = false;
+                const keyMap = { Gemini: 'gemini', ChatGPT: 'openai', Claude: 'claude', Grok: 'grok', Llama: 'groq' };
                 const key = state.keys[keyMap[targetModel]];
 
-                if (!key) {
+                if (!key && (targetModel === 'Grok' || targetModel === 'Llama')) {
+                    // Grok/Llama(Groq)는 실연동 전용: 키가 없으면 데모 대신 안내 말풍선
+                    isNotice = true;
+                    aiResponseText = `⚙️ API 설정에서 ${targetModel === 'Grok' ? 'Grok' : 'Groq'} 키를 먼저 입력해주세요`;
+                } else if (!key) {
                     await new Promise(r => setTimeout(r, 800));
                     const snippet = actualText.length > 30 ? actualText.substring(0, 30) + '...' : actualText;
-                    const demoOnly = !keyMap[targetModel]; // Grok/Llama는 키 입력칸이 없는 데모 전용
-                    aiResponseText = demoOnly ? t('mockReplyDemoOnly')(targetModel, snippet) : t('mockReply')(targetModel, snippet);
+                    aiResponseText = t('mockReply')(targetModel, snippet);
                 } else {
                     aiResponseText = await callRealAPI(room, key, targetModel);
                 }
@@ -631,18 +840,24 @@ async function handleSend(forcedText = null) {
                     throw new Error(`${targetModel}가 빈 응답을 반환했습니다.`);
                 }
 
-                room.messages.push({ id: generateId(), role: 'ai', model: targetModel, text: aiResponseText, timestamp: Date.now() });
+                const aiMsg = { id: generateId(), role: 'ai', model: targetModel, text: aiResponseText, timestamp: Date.now() };
+                if (isNotice) aiMsg.notice = true; // 안내 말풍선은 다른 AI에게 맥락으로 전달하지 않는다
+                room.messages.push(aiMsg);
             } catch (e) {
                 room.messages.push({ id: generateId(), role: 'ai', model: targetModel, text: `[Error] ${e.message}`, timestamp: Date.now() });
             } finally {
-                if (loadDiv && loadDiv.parentNode) {
-                    loadDiv.parentNode.removeChild(loadDiv);
+                if (loadDiv) {
+                    loaders.delete(loadDiv);
+                    if (loadDiv.parentNode) loadDiv.parentNode.removeChild(loadDiv);
                 }
                 saveState();
-                renderMessages();
+                refreshWithLoaders();
                 renderSidebarRooms();
             }
-        }
+        };
+
+        // askModel은 내부에서 모든 오류를 처리하므로 reject되지 않는다
+        await Promise.all(targetModels.map(askModel));
     } finally {
         // 어떤 오류가 나도 전송 잠금은 반드시 해제
         isSending = false;
@@ -659,10 +874,12 @@ async function handleSend(forcedText = null) {
 function buildChatMessages(room, targetModel) {
     const out = [];
     room.messages.forEach(m => {
+        if (m.notice) return; // 키 안내 같은 시스템 안내 말풍선은 제외
         const sender = m.role === 'ai' ? (m.model || room.model) : null;
         const isOwn = sender === targetModel;
         const role = isOwn ? 'assistant' : 'user';
-        const text = (sender && !isOwn) ? `[${sender}]: ${m.text}` : m.text;
+        // API 전송용: AI가 쓴 이전 메시지에는 항상 [모델명]: 태그를 붙인다 (화면 렌더링 텍스트는 별개)
+        const text = sender ? `[${sender}]: ${getDisplayText(m)}` : m.text;
 
         const last = out[out.length - 1];
         if (last && last.role === role) {
@@ -683,6 +900,7 @@ function buildChatMessages(room, targetModel) {
 
 async function callRealAPI(room, key, targetModel) {
     const chatMessages = buildChatMessages(room, targetModel);
+    const sysPrompt = buildSystemPrompt(room, targetModel);
 
     if (targetModel === 'Gemini') {
         const contents = chatMessages.map(m => ({
@@ -694,7 +912,7 @@ async function callRealAPI(room, key, targetModel) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
             body: JSON.stringify({
-                systemInstruction: { parts: [{ text: room.systemPrompt }] },
+                systemInstruction: { parts: [{ text: sysPrompt }] },
                 contents
             })
         });
@@ -706,7 +924,7 @@ async function callRealAPI(room, key, targetModel) {
         return data.candidates[0].content.parts.map(p => p.text || '').join('');
     }
     else if (targetModel === 'ChatGPT') {
-        const messages = [{ role: 'system', content: room.systemPrompt }, ...chatMessages];
+        const messages = [{ role: 'system', content: sysPrompt }, ...chatMessages];
 
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
@@ -733,8 +951,8 @@ async function callRealAPI(room, key, targetModel) {
             },
             body: JSON.stringify({
                 model: MODELS.Claude,
-                system: room.systemPrompt,
-                max_tokens: 1024,
+                system: sysPrompt,
+                max_tokens: 4096,
                 messages
             })
         });
@@ -764,7 +982,64 @@ async function callRealAPI(room, key, targetModel) {
         }
         return text;
     }
+    else if (targetModel === 'Grok') {
+        return callOpenAICompatible({
+            label: 'xAI Grok',
+            url: 'https://api.x.ai/v1/chat/completions',
+            key,
+            model: MODELS.Grok,
+            messages: [{ role: 'system', content: sysPrompt }, ...chatMessages]
+        });
+    }
+    else if (targetModel === 'Llama') {
+        return callOpenAICompatible({
+            label: 'Groq (Llama)',
+            url: 'https://api.groq.com/openai/v1/chat/completions',
+            key,
+            model: MODELS.Llama,
+            messages: [{ role: 'system', content: sysPrompt }, ...chatMessages]
+        });
+    }
     return "Model not supported.";
+}
+
+/* OpenAI 호환 Chat Completions 공통 호출 (xAI Grok, Groq 경유 Llama) */
+async function callOpenAICompatible({ label, url, key, model, messages }) {
+    let res;
+    try {
+        res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+            body: JSON.stringify({ model, messages })
+        });
+    } catch (e) {
+        throw new Error(`${label} 연결 실패: 네트워크 또는 브라우저 CORS 차단일 수 있습니다 (${e.message}).`);
+    }
+
+    if (!res.ok) {
+        const raw = await res.text().catch(() => '');
+        let detail = '';
+        try {
+            const errData = JSON.parse(raw);
+            detail = (errData.error && (errData.error.message || errData.error)) || errData.message || '';
+            if (typeof detail !== 'string') detail = JSON.stringify(detail);
+        } catch (_) {
+            detail = raw.slice(0, 200);
+        }
+        throw new Error(`${label} API Error (HTTP ${res.status}, model: ${model}): ${detail || res.statusText || '알 수 없는 오류'}`);
+    }
+
+    const data = await res.json().catch(() => null);
+    const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content : null;
+    const text = Array.isArray(content)
+        ? content.map(c => (c && c.text) || '').join('')
+        : (typeof content === 'string' ? content : '');
+    if (!text.trim()) {
+        const reason = data && data.choices && data.choices[0] && data.choices[0].finish_reason;
+        throw new Error(`${label}가 빈 응답을 반환했습니다 (finish_reason: ${reason || '없음'}, model: ${model}).`);
+    }
+    return text;
 }
 
 /* =========================================================================
@@ -1020,7 +1295,7 @@ document.getElementById('btnSaveRoom').onclick = () => {
         room.models = nextModels;
         room.emoji = emoji;
     } else {
-        const newRoom = { id: generateId(), emoji, name, model, models: [model], systemPrompt, messages: [] };
+        const newRoom = { id: generateId(), emoji, name, model, models: [model], systemPrompt, rolePrompts: {}, messages: [] };
         state.rooms.push(newRoom);
         state.activeRoomId = newRoom.id;
         openMobileChatView();
@@ -1081,10 +1356,147 @@ function clearChatHistory() {
     }
 }
 
+/* =========================================================================
+   방별 역할 배정 모달 (room.rolePrompts = { "Claude": "...", ... })
+========================================================================= */
+let currentRoleRoomId = null;
+
+function getRoleRoom() {
+    return state.rooms.find(r => r.id === currentRoleRoomId) || null;
+}
+
+function openRoleModal(roomId) {
+    currentRoleRoomId = roomId;
+    const room = getRoleRoom();
+    if (!room) return;
+    const input = document.getElementById('roleInput');
+    input.value = '';
+    document.getElementById('roleModalRoomName').textContent = `${room.emoji} ${room.name}`;
+    buildAiGrid(document.getElementById('roleAiGrid'), room, input, false);
+    renderRoleList();
+    document.getElementById('roleModal').classList.add('active');
+}
+
+function closeRoleModal() {
+    document.getElementById('roleModal').classList.remove('active');
+    currentRoleRoomId = null;
+}
+
+function renderRoleList() {
+    const room = getRoleRoom();
+    const list = document.getElementById('roleList');
+    if (!room || !list) return;
+    const input = document.getElementById('roleInput');
+    list.innerHTML = '';
+
+    getRoomModels(room).forEach(model => {
+        const role = (room.rolePrompts && room.rolePrompts[model]) || '';
+        const item = document.createElement('div');
+        item.className = 'role-item';
+
+        const name = document.createElement('div');
+        name.className = 'role-item-name';
+        name.textContent = `${getModelAvatarIcon(model)} ${model}`;
+
+        const text = document.createElement('div');
+        text.className = 'role-item-text' + (role ? '' : ' empty');
+        text.textContent = role || t('roleNone');
+
+        const actions = document.createElement('div');
+        actions.className = 'role-item-actions';
+
+        // 수정: 입력창에 "@이름 기존역할"을 채워 넣어 바로 고쳐 저장
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'role-mini-btn';
+        editBtn.textContent = t('roleEdit');
+        editBtn.onclick = () => {
+            input.value = role ? `@${model} ${role}` : `@${model} `;
+            input.dispatchEvent(new Event('input'));
+            input.focus();
+        };
+        actions.appendChild(editBtn);
+
+        if (role) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'role-mini-btn role-mini-btn-danger';
+            delBtn.textContent = t('roleDelete');
+            delBtn.onclick = () => {
+                if (!confirm(t('roleConfirmDelete'))) return;
+                delete room.rolePrompts[model];
+                saveState();
+                renderRoleList();
+                renderSidebarRooms();
+            };
+            actions.appendChild(delBtn);
+        }
+
+        item.appendChild(name);
+        item.appendChild(text);
+        item.appendChild(actions);
+        list.appendChild(item);
+    });
+}
+
+function saveRoleFromInput() {
+    const room = getRoleRoom();
+    if (!room) return;
+    const input = document.getElementById('roleInput');
+    const parsed = parseAiTags(input.value.trim());
+    const targets = getRoomModels(room).filter(m => parsed.models.includes(m));
+    if (targets.length === 0) {
+        alert(t('roleNeedTag'));
+        return;
+    }
+    if (!parsed.text) {
+        alert(t('roleNeedText'));
+        return;
+    }
+    if (!room.rolePrompts || typeof room.rolePrompts !== 'object') room.rolePrompts = {};
+    targets.forEach(m => { room.rolePrompts[m] = parsed.text; });
+    saveState();
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    renderRoleList();
+    renderSidebarRooms();
+}
+
+document.getElementById('closeRoleModal').onclick = closeRoleModal;
+document.getElementById('btnCloseRole').onclick = closeRoleModal;
+document.getElementById('btnSaveRole').onclick = saveRoleFromInput;
+document.getElementById('roleInput').addEventListener('input', () => {
+    syncAiGrid(document.getElementById('roleAiGrid'), document.getElementById('roleInput'));
+});
+document.getElementById('roleInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.ctrlKey && !e.isComposing) {
+        e.preventDefault();
+        saveRoleFromInput();
+    }
+});
+
+/* Alt + 1~6: 상단 참여 AI 격자(역할 모달이 열려 있으면 모달 격자) 순서대로 선택/해제 */
+document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    const m = /^(?:Digit|Numpad)([1-6])$/.exec(e.code || '');
+    if (!m) return;
+
+    const roleOpen = document.getElementById('roleModal').classList.contains('active');
+    if (!roleOpen && document.querySelector('.modal-overlay.active')) return; // 다른 모달이 열려 있으면 무시
+
+    const gridEl = document.getElementById(roleOpen ? 'roleAiGrid' : 'aiGrid');
+    const btn = gridEl ? gridEl.querySelectorAll('.ai-grid-btn')[Number(m[1]) - 1] : null;
+    if (!btn) return;
+    e.preventDefault();
+    btn.click();
+});
+
 document.getElementById('btnSettings').onclick = () => {
     document.getElementById('keyGemini').value = state.keys.gemini || '';
     document.getElementById('keyOpenAI').value = state.keys.openai || '';
     document.getElementById('keyClaude').value = state.keys.claude || '';
+    document.getElementById('keyGrok').value = state.keys.grok || '';
+    document.getElementById('keyGroq').value = state.keys.groq || '';
     document.getElementById('settingsModal').classList.add('active');
 };
 
@@ -1095,13 +1507,15 @@ document.getElementById('btnSaveSettings').onclick = () => {
     state.keys.gemini = document.getElementById('keyGemini').value.trim();
     state.keys.openai = document.getElementById('keyOpenAI').value.trim();
     state.keys.claude = document.getElementById('keyClaude').value.trim();
+    state.keys.grok = document.getElementById('keyGrok').value.trim();
+    state.keys.groq = document.getElementById('keyGroq').value.trim();
     saveState();
     document.getElementById('settingsModal').classList.remove('active');
 };
 
 document.getElementById('btnExport').onclick = () => {
     // 보안: 백업 파일에는 API 키를 포함하지 않는다
-    const exportData = { ...state, keys: { gemini: '', openai: '', claude: '' } };
+    const exportData = { ...state, keys: { gemini: '', openai: '', claude: '', grok: '', groq: '' } };
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
     const a = document.createElement('a');
     a.href = dataStr;
