@@ -286,7 +286,7 @@ const AI_NAMES = {
     Nvidia: ['Nvidia', 'NVIDIA', 'NIM', '엔비디아']
 };
 const MODELS = {
-    Gemini: 'gemini-3.5-flash-lite',
+    Gemini: 'gemini-3.8-flash',
     ChatGPT: 'gpt-4o-mini',
     Claude: 'claude-haiku-4-5',
     Grok: 'grok-3-latest',                  // xAI (OpenAI 호환 API)
@@ -593,6 +593,13 @@ function loadDynamicModels() {
 // 저장된 모델 ID를 최우선 적용 (없는 AI는 기존 기본값 유지)
 (function applyDynamicModels() {
     const d = loadDynamicModels();
+    // 구버전(1.x/2.x) Gemini 값이 저장돼 있으면 폐기하고 새 기본값(gemini-3.8-flash) 사용
+    ['Gemini', 'gemini'].forEach(k => {
+        if (typeof d[k] === 'string' && /^gemini-[012](\.|-)/.test(d[k])) {
+            delete d[k];
+            try { localStorage.setItem(DYNAMIC_MODELS_KEY, JSON.stringify(d)); } catch (e) {}
+        }
+    });
     ['Gemini', 'ChatGPT', 'Claude', 'Grok', 'Llama'].forEach(k => {
         if (typeof d[k] === 'string' && d[k]) MODELS[k] = d[k];
     });
@@ -631,11 +638,14 @@ const MODEL_FETCHERS = {
             .filter(m => m && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
             .map(m => String(m.name || '').replace(/^models\//, ''))
             .filter(id => id.startsWith('gemini-') && !/embedding|imagen|veo|aqa|vision|tts|image|live|audio|robotics|computer-use/i.test(id));
-        return pickBest(ids, id => [/pro/i.test(id) ? 1 : 0, /preview|exp|latest/i.test(id) ? 0 : 1, versionNum(id)]);
+        // gemini-3 이상만 허용(1.x/2.x 레거시 제외), 가장 높은 버전 우선 → 같은 버전이면 pro > flash > lite, 정식 > preview
+        const gver = (id) => { const m = id.match(/^gemini-(\d+)(?:\.(\d+))?/); return m ? [parseInt(m[1], 10), parseInt(m[2] || '0', 10)] : [0, 0]; };
+        const modern = ids.filter(id => gver(id)[0] >= 3);
+        return pickBest(modern, id => [...gver(id), /pro/i.test(id) ? 1 : 0, /lite/i.test(id) ? 0 : 1, /preview|exp|latest/i.test(id) ? 0 : 1]);
     },
     ChatGPT: async (key) => {
         const ids = mrIds(await mrFetchJson('https://api.openai.com/v1/models', { 'Authorization': `Bearer ${key}` }))
-            .filter(id => /^(gpt-|o1-|o3-|o4-)/.test(id) && !/realtime|audio|transcribe|tts|dall-e|embedding|search|moderation|image|instruct|codex/i.test(id));
+            .filter(id => /^(gpt-|o1-|o3-|o4-)/.test(id) && !/realtime|audio|transcribe|tts|dall-e|embedding|search|moderation|image|instruct|codex|healthcare/i.test(id));
         return pickBest(ids, id => [/mini|nano|preview/i.test(id) ? 0 : 1, versionNum(id), MR_DATED.test(id) ? 0 : 1]);
     },
     Claude: async (key) => {
@@ -1563,20 +1573,26 @@ async function callRealAPI(room, key, targetModel, override = null, liveMedia = 
             ))]
         }));
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELS.Gemini}:generateContent`, {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.Gemini}:generateContent`;
+        const callGemini = (withThinking) => fetch(geminiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
             body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sysPrompt }] },
-                contents
+                contents,
+                // 응답 속도 향상: 추론 강도 medium
+                ...(withThinking ? { generationConfig: { thinkingConfig: { thinkingLevel: 'medium' } } } : {})
             })
         });
+        let res = await callGemini(true);
+        // 모델/엔드포인트가 thinkingConfig를 지원하지 않아 400이 나면 제거 후 1회만 재시도
+        if (res.status === 400) res = await callGemini(false);
         if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             throw new Error(`Gemini API Error: ${errData.error?.message || res.status}`);
         }
         const data = await res.json();
-        return data.candidates[0].content.parts.map(p => p.text || '').join('');
+        return data.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
     }
     else if (targetModel === 'ChatGPT') {
         const messages = [{ role: 'system', content: sysPrompt }, ...toOpenAIMessages(chatMessages)];
