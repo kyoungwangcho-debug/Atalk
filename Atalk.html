@@ -957,6 +957,77 @@
             cursor: not-allowed;
         }
 
+        /* ---------- 멀티모달 첨부 ---------- */
+        .attach-btn {
+            width: 36px; height: 36px; flex-shrink: 0;
+            border: none; border-radius: 50%;
+            background: transparent; color: var(--text-main);
+            font-size: 22px; line-height: 1; cursor: pointer;
+            margin-left: -8px;
+        }
+        .attach-btn:hover { background: rgba(128,128,128,0.18); }
+        .chat-input-wrapper { padding-left: 10px; }
+        .pending-bar { display: none; flex-wrap: wrap; gap: 6px; padding: 0 4px 8px; }
+        .pending-bar.has-items { display: flex; }
+        .pending-chip {
+            display: flex; align-items: center; gap: 6px; max-width: 220px;
+            background: var(--bg-input-box); border: 1px solid var(--border-color);
+            border-radius: 12px; padding: 4px 6px 4px 6px; font-size: 12px; color: var(--text-main);
+        }
+        .pending-chip.processing { opacity: 0.6; }
+        .pending-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; }
+        .pending-icon { font-size: 18px; }
+        .pending-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pending-remove {
+            border: none; background: transparent; color: inherit; cursor: pointer;
+            font-size: 12px; padding: 2px 4px; border-radius: 50%; opacity: 0.7;
+        }
+        .pending-remove:hover { opacity: 1; background: rgba(128,128,128,0.25); }
+        .chat-area.drag-over::after {
+            content: attr(data-drop-hint);
+            position: absolute; inset: 8px; z-index: 50;
+            display: flex; align-items: center; justify-content: center;
+            border: 3px dashed #3b82f6; border-radius: 14px;
+            background: rgba(59,130,246,0.12); color: #3b82f6;
+            font-size: 18px; font-weight: 800; pointer-events: none;
+        }
+        .attach-toast {
+            position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+            background: rgba(30,30,30,0.92); color: #fff; padding: 10px 16px;
+            border-radius: 10px; font-size: 13px; z-index: 3000; max-width: 80vw;
+        }
+        .message-bubble.has-attachments { max-width: 100%; }
+        .msg-attachments { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+        .message-bubble.attachments-only .msg-attachments { margin-bottom: 0; }
+        .att-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+        .att-thumb { width: 160px; height: 160px; object-fit: cover; border-radius: 10px; cursor: zoom-in; display: block; image-rendering: auto; }
+        .message-bubble .msg-attachments { display: flex; width: 100%; }
+        .att-chip {
+            display: inline-block; max-width: 100%; padding: 4px 10px; border-radius: 12px;
+            background: rgba(0,0,0,0.08); color: inherit; font-size: 12px;
+            border: none; font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .att-doc-badge { cursor: pointer; }
+        .att-doc-body {
+            display: none; margin: 6px 0 0; padding: 8px; max-height: 220px; overflow: auto;
+            background: rgba(0,0,0,0.06); border-radius: 8px; font-size: 12px;
+            white-space: pre-wrap; word-break: break-word; font-family: Consolas, monospace;
+        }
+        .att-doc-body.open { display: block; }
+        .att-player audio { width: 240px; max-width: 100%; display: block; }
+        .att-player video { max-width: 260px; max-height: 200px; border-radius: 10px; display: block; background: #000; }
+        .att-player-name { font-size: 11px; opacity: 0.75; margin-top: 2px; }
+        .att-lightbox {
+            display: none; position: fixed; inset: 0; z-index: 4000;
+            background: rgba(0,0,0,0.85); align-items: center; justify-content: center; cursor: zoom-out;
+        }
+        .att-lightbox.open { display: flex; }
+        .att-lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 6px; }
+        .att-lightbox-close {
+            position: absolute; top: 16px; right: 20px; border: none; background: transparent;
+            color: #fff; font-size: 26px; cursor: pointer;
+        }
+
         .empty-state {
             display: flex;
             flex-direction: column;
@@ -1355,6 +1426,10 @@
             filter: brightness(0.96);
         }
 
+        .ai-grid-btn[data-model="Nvidia"] { border-color: #76B900; }
+        .ai-grid-btn[data-model="Nvidia"] .ai-grid-icon,
+        .ai-profile-avatar .nv-icon { color: #76B900; display: block; }
+        .ai-grid-icon .nv-icon { display: block; }
         .ai-grid-key {
             font-size: 9px;
             font-weight: 800;
@@ -1498,6 +1573,305 @@
                 flex-wrap: wrap;
             }
         }
+
+        /* =========================================================
+           9. OLD 폴더 / 압축메모 / 방 내 검색 / 진행 모달 / 언어 토글
+        ========================================================= */
+        .lang-toggle-btn {
+            width: 48px;
+            height: 30px;
+            border-radius: 10px;
+            border: 1px solid var(--rail-border);
+        }
+
+        .lang-toggle-btn .rail-lang-badge {
+            font-size: 10px;
+            white-space: nowrap;
+            color: var(--rail-icon-color);
+        }
+
+        .lang-toggle-btn .rail-lang-badge b {
+            color: var(--rail-icon-active);
+            font-weight: 900;
+            text-decoration: underline;
+        }
+
+        .old-folder {
+            flex-shrink: 0;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            max-height: 40%;
+        }
+
+        .old-folder-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            padding: 9px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .old-folder-header:hover {
+            background-color: var(--item-hover);
+        }
+
+        .old-folder-arrow {
+            font-size: 11px;
+            color: var(--text-muted);
+            width: 10px;
+        }
+
+        .old-folder-list {
+            overflow-y: auto;
+            padding: 0 8px 6px 8px;
+        }
+
+        .old-folder.collapsed .old-folder-list {
+            display: none;
+        }
+
+        .old-folder.collapsed .old-folder-arrow {
+            transform: rotate(-90deg);
+        }
+
+        .old-empty {
+            padding: 6px 10px 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .old-room-item {
+            opacity: 0.9;
+        }
+
+        .old-room-item .room-avatar {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            border-radius: 13px;
+            font-size: 17px;
+            filter: grayscale(0.4);
+        }
+
+        .hdr-icon-btn {
+            position: relative;
+            padding: 6px 9px;
+            font-size: 14px;
+            line-height: 1;
+        }
+
+        .pin-dot {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ef4444;
+            border: 1.5px solid #ffffff;
+        }
+
+        .hdr-btn-summary {
+            background-color: #ffffff;
+            border-color: #f59e0b;
+        }
+
+        [data-theme="dark"] .hdr-btn-summary {
+            background-color: #2c2d33;
+            border-color: #f59e0b;
+        }
+
+        .chat-header-actions {
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .readonly-badge {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 9px;
+            border-radius: 8px;
+            background-color: rgba(0, 0, 0, 0.12);
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .chat-subpanel {
+            display: none;
+            padding: 10px 18px;
+            background-color: var(--bg-input-area);
+            border-bottom: 1px solid var(--border-color);
+            z-index: 9;
+        }
+
+        .chat-subpanel.open {
+            display: block;
+        }
+
+        .memo-panel-title {
+            font-size: 12px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .memo-textarea {
+            width: 100%;
+            min-height: 110px;
+            max-height: 260px;
+            resize: vertical;
+            padding: 9px 11px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            font-size: 13px;
+            line-height: 1.5;
+            outline: none;
+        }
+
+        .memo-textarea:focus {
+            border-color: var(--kakao-yellow);
+        }
+
+        .memo-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .memo-status {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-right: auto;
+        }
+
+        .room-search-bar.open {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .room-search-bar input {
+            flex: 1;
+            min-width: 0;
+            padding: 7px 12px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+        }
+
+        .room-search-count {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            min-width: 38px;
+            text-align: center;
+        }
+
+        .room-search-bar button {
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input-box);
+            color: var(--text-main);
+            border-radius: 8px;
+            padding: 5px 9px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .msg-divider {
+            align-self: center;
+            max-width: 90%;
+            padding: 4px 14px;
+            border-radius: 12px;
+            background-color: rgba(0, 0, 0, 0.14);
+            color: var(--text-main);
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .msg-divider-wrap.highlight-msg .msg-divider {
+            animation: highlightAnim 2.2s ease-out;
+        }
+
+        .progress-modal-content {
+            max-width: 420px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 12px;
+            border-radius: 8px;
+            background-color: var(--bg-input-box);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #fee500, #f59e0b);
+            transition: width 0.5s ease;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: var(--text-main);
+        }
+
+        #progressPct {
+            font-weight: 800;
+        }
+        /* 채팅방 빠른 찾기 + 폴더 */
+        .room-filter-bar { display: flex; gap: 6px; align-items: center; padding: 6px 12px 4px; }
+        .room-filter-wrap { position: relative; flex: 1; min-width: 0; }
+        .room-filter-wrap .search-input { width: 100%; padding-left: 12px; padding-right: 26px; box-sizing: border-box; }
+        .room-filter-wrap .search-clear-btn { right: 6px; font-size: 16px; display: none; }
+        .new-folder-btn { flex-shrink: 0; border: 1px solid var(--border-color, #ccc); background: transparent; color: inherit;
+            border-radius: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        .new-folder-btn:hover { background: rgba(127,127,127,0.15); }
+        .rf-section { margin-bottom: 4px; }
+        .rf-header { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12px; font-weight: 700;
+            cursor: pointer; border-radius: 8px; user-select: none; opacity: 0.9; }
+        .rf-header:hover { background: rgba(127,127,127,0.12); }
+        .rf-arrow { display: inline-block; transition: transform .15s; font-size: 11px; }
+        .rf-section.collapsed .rf-arrow { transform: rotate(-90deg); }
+        .rf-section.collapsed .rf-body { display: none; }
+        .rf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rf-badge { font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--badge-bg); color: var(--badge-text); }
+        .rf-btn { border: none; background: transparent; cursor: pointer; font-size: 12px; padding: 2px 3px; border-radius: 6px; opacity: 0; }
+        .rf-header:hover .rf-btn { opacity: 1; }
+        .rf-btn:hover { background: rgba(127,127,127,0.2); }
+        @media (hover: none) { .rf-btn { opacity: 1; } }
+        .room-move-btn:hover { background-color: rgba(127,127,127,0.2); }
+        .room-move-menu { position: fixed; z-index: 1500; min-width: 160px; max-width: 260px; max-height: 60vh; overflow-y: auto;
+            background: var(--bg-modal); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 10px;
+            box-shadow: 0 6px 22px rgba(0,0,0,0.28); padding: 4px; }
+        .room-move-menu button { display: block; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-main);
+            padding: 7px 10px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+        .room-move-menu button:hover { background: rgba(0,0,0,0.07); }
+        [data-theme="dark"] .room-move-menu { background: #26272c; border-color: #3a3c45; box-shadow: 0 6px 22px rgba(0,0,0,0.6); }
+        [data-theme="dark"] .room-move-menu button:hover { background: rgba(255,255,255,0.12); }
+        .rmm-title { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 4px 10px; }
     </style>
 </head>
 <body data-theme="light">
@@ -1506,16 +1880,15 @@
     <nav class="nav-rail" aria-label="Primary Navigation">
         <div class="rail-top">
             <div class="rail-logo" title="A톡 (Atalk)">A톡</div>
-            <button type="button" class="rail-btn active" id="railBtnRooms" title="채팅방 목록">💬</button>
-            <button type="button" class="rail-btn" id="railBtnSearch" title="통합 검색">🔍</button>
-            <button type="button" class="rail-btn" id="btnSettings" title="API 키 설정">⚙️</button>
+            <button type="button" class="rail-btn active" id="railBtnRooms" data-i18n-title="titleRooms" title="채팅방 목록">💬</button>
+            <button type="button" class="rail-btn" id="railBtnSearch" data-i18n-title="titleSearch" title="통합 검색">🔍</button>
+            <button type="button" class="rail-btn" id="btnSettings" data-i18n-title="titleSettings" title="API 키 설정">⚙️</button>
+            <button type="button" class="rail-btn lang-toggle-btn" id="btnToggleLang" data-i18n-title="titleLang" title="한/영 언어 전환">
+                <span class="rail-lang-badge" id="railLangLabel">[한 / EN]</span>
+            </button>
         </div>
         <div class="rail-bottom">
-            <button type="button" class="rail-btn" id="btnToggleTheme" title="라이트/다크 테마 전환">🌓</button>
-            <button type="button" class="rail-btn" id="btnToggleLang" title="한/영 언어 전환">
-                <span>🌐</span>
-                <span class="rail-lang-badge" id="railLangLabel">EN</span>
-            </button>
+            <button type="button" class="rail-btn" id="btnToggleTheme" data-i18n-title="titleTheme" title="라이트/다크 테마 전환">🌓</button>
         </div>
     </nav>
 
@@ -1524,7 +1897,7 @@
         <div class="sidebar-header">
             <div class="sidebar-title-row">
                 <span class="sidebar-title" data-i18n="sidebarTitle">채팅</span>
-                <button type="button" class="icon-circle-btn" id="btnCreateRoom" title="새 대화방 만들기">+</button>
+                <button type="button" class="icon-circle-btn" id="btnCreateRoom" data-i18n-title="titleNewRoom" title="새 대화방 만들기">+</button>
             </div>
             <div class="search-box-wrap">
                 <span class="search-icon">🔍</span>
@@ -1533,8 +1906,24 @@
             </div>
         </div>
 
+        <div class="room-filter-bar">
+            <div class="room-filter-wrap">
+                <input type="text" id="roomFilterInput" class="search-input" placeholder="🔍 채팅방 목록 찾기..." autocomplete="off">
+                <button type="button" id="btnClearRoomFilter" class="search-clear-btn" title="초기화">×</button>
+            </div>
+            <button type="button" id="btnNewFolder" class="new-folder-btn">+ 새 폴더</button>
+        </div>
         <div class="room-list" id="roomList"></div>
         <div id="searchResults" class="search-results-panel"></div>
+
+        <!-- 📁 OLD 채팅 보관 폴더 (항상 하단 고정, 접기/펼치기) -->
+        <div class="old-folder" id="oldFolder">
+            <button type="button" class="old-folder-header" id="oldFolderHeader">
+                <span class="old-folder-arrow" id="oldFolderArrow">▾</span>
+                <span id="oldFolderLabel">📁 OLD 채팅 (0)</span>
+            </button>
+            <div class="old-folder-list" id="oldFolderList"></div>
+        </div>
 
         <div class="sidebar-footer">
             <button type="button" class="footer-btn" id="btnExport" data-i18n="exportJson">데이터 백업</button>
@@ -1544,7 +1933,7 @@
     </aside>
 
     <!-- 스플릿 리사이저 (드래그 너비 조절 & 더블클릭 280px 초기화) -->
-    <div class="sidebar-resizer" id="sidebarResizer" title="드래그하여 너비 조절 / 더블클릭 시 기본 너비(280px) 복원"></div>
+    <div class="sidebar-resizer" id="sidebarResizer" data-i18n-title="titleResizer" title="드래그하여 너비 조절 / 더블클릭 시 기본 너비(280px) 복원"></div>
 
     <!-- 3. 메인 채팅 영역 -->
     <main class="chat-area" id="chatArea">
@@ -1579,7 +1968,7 @@
             </div>
             <div class="form-group">
                 <label data-i18n="roomName">방 이름</label>
-                <input type="text" id="inputRoomName" class="form-control" placeholder="예: 코딩 질문방">
+                <input type="text" id="inputRoomName" class="form-control" data-i18n-placeholder="roomNamePh" placeholder="예: 코딩 질문방">
             </div>
             <div class="form-group">
                 <label data-i18n="aiModel">기본 담당 AI 모델</label>
@@ -1589,11 +1978,16 @@
                     <option value="Claude">Anthropic Claude Haiku 4.5</option>
                     <option value="Grok">xAI Grok</option>
                     <option value="Llama">Meta AI (Llama)</option>
+                    <option value="Nvidia">NVIDIA NIM (Nemotron)</option>
                 </select>
             </div>
             <div class="form-group">
+                <label>소속 폴더</label>
+                <select id="inputRoomFolder" class="form-control"></select>
+            </div>
+            <div class="form-group">
                 <label data-i18n="systemPrompt">시스템 프롬프트 (이 방의 고정 주제/역할)</label>
-                <textarea id="inputSystemPrompt" class="form-control" rows="4" placeholder="예: 너는 파이썬 시니어 개발자야. 코드만 짧게 줘."></textarea>
+                <textarea id="inputSystemPrompt" class="form-control" rows="4" data-i18n-placeholder="promptPh" placeholder="예: 너는 파이썬 시니어 개발자야. 코드만 짧게 줘."></textarea>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-danger" id="btnDeleteRoom" style="display:none;" data-i18n="deleteRoom">방 삭제</button>
@@ -1619,6 +2013,7 @@
                 <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Claude"> Anthropic Claude Haiku 4.5</label>
                 <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Grok"> xAI Grok</label>
                 <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Llama"> Meta AI (Llama)</label>
+                <label class="checkbox-label"><input type="checkbox" class="ai-invite-cb" value="Nvidia"> NVIDIA NIM (Nemotron)</label>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-modal" id="btnCancelInvite" data-i18n="cancel">취소</button>
@@ -1637,6 +2032,10 @@
             <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;" data-i18n="apiSettingsDesc">
                 키가 없으면 <b>[무키 테스트 모드]</b>로 동작하여 기능 검증이 가능합니다. 키는 브라우저 로컬스토리지에만 저장됩니다.
             </p>
+            <div style="margin-bottom:14px;">
+                <button type="button" class="btn-modal" id="btnRefreshModels">🔄 AI 모델 최신화</button>
+                <span style="font-size:11px; color:var(--text-muted); margin-left:8px;">등록된 API 키로 각 AI의 최신 모델을 조회합니다.</span>
+            </div>
             <div class="form-group">
                 <div class="key-label-row">
                     <label>Google Gemini API Key</label>
@@ -1672,10 +2071,31 @@
                 </div>
                 <input type="password" id="keyGroq" class="form-control" placeholder="gsk_...">
             </div>
+            <div class="form-group">
+                <div class="key-label-row">
+                    <label>Nvidia API Key (NIM)</label>
+                    <a class="key-link" href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">키 발급받기 ↗</a>
+                </div>
+                <input type="password" id="keyNvidia" class="form-control" placeholder="nvapi-...">
+                <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">※ 브라우저 보안(CORS) 정책상 Nvidia 호출은 전용 프록시(Cloudflare Worker)를 경유합니다.</div>
+            </div>
             <div class="modal-actions">
                 <button type="button" class="btn-modal" id="btnCancelSettings" data-i18n="cancel">취소</button>
                 <button type="button" class="btn-primary" id="btnSaveSettings" data-i18n="save">저장</button>
             </div>
+        </div>
+    </div>
+
+    <!-- AI 모델 최신화 결과 모달 -->
+    <div class="modal-overlay" id="modelRefreshModal" style="z-index:1200;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">🔄 AI 모델 최신화</h3>
+                <button type="button" class="modal-close-btn" id="closeModelRefreshModal">✕</button>
+            </div>
+            <div id="modelRefreshStatus" style="font-size:13px; margin-bottom:10px;">준비 중...</div>
+            <div id="modelRefreshSummary" style="font-size:12px; line-height:1.7; white-space:pre-wrap; word-break:break-all;"></div>
+            <div id="modelRefreshNotice" style="font-size:13px; font-weight:600; margin-top:12px;"></div>
         </div>
     </div>
 
@@ -1716,6 +2136,20 @@
         </div>
     </div>
 
+    <!-- 내용정리 진행 상태 모달 -->
+    <div class="modal-overlay" id="progressModal" style="z-index:1100;">
+        <div class="modal-content progress-modal-content">
+            <div class="modal-title" id="progressTitle" style="margin-bottom:14px;">내용정리</div>
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="progress-meta">
+                <span id="progressText">...</span>
+                <span id="progressPct">0%</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="atalk.js"></script>
 </body>
 </html>
