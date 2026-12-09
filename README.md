@@ -4,6 +4,12 @@
 
 **A톡(Atalk)**은 별도의 백엔드 서버 설치 없이 브라우저만으로 구동되는 초경량 로컬 우선(Local-First) 멀티 AI 그룹 메신저입니다. **Gemini, ChatGPT, Claude, Grok, Llama, Nvidia 6대 글로벌 AI**를 주제별 대화방에 초대해 각기 다른 역할을 부여하고, 폴더별 체계적인 분류와 함께 한 화면에서 실시간 협업·토론을 지휘할 수 있습니다.
 
+**"Creation begins with relentless thought.**
+> **Atalk expands your thinking and turns fleeting inspiration into lasting assets."**
+>
+> *"창작은 멈추지 않는 사유에서 시작됩니다.*
+> *Atalk은 생각을 넓히고, 스치는 영감을 자산으로 남깁니다."*
+
 ---
 
 ## ✨ Key Features / 주요 기능
